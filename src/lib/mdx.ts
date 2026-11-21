@@ -6,12 +6,35 @@ import { extractMdxHeadings, type HeadingData } from "./headings";
 
 const CONTENT_DIR = path.join(process.cwd(), "src/content");
 
+// Catch authoring errors
+const NOTE_REQUIRED = [
+  "title", 
+  "slug", 
+  "date", 
+  "summary", 
+  "tags"
+] as const;
+const PROJECT_REQUIRED = [
+  "title",
+  "slug",
+  "date",
+  "summary",
+  "tags",
+  "type",
+] as const;
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 // Read a single MDX file, parse frontmatter, return typed data + raw content string.
 // The content string is the MDX body after the frontmatter block — not yet rendered.
-function parseFile<T>(filePath: string): T & { content: string } {
+function parseFile<T>(
+    filePath: string,
+    required: readonly string[],
+  ): T & { content: string } {
   const raw = fs.readFileSync(filePath, "utf-8");
+
+  assertFrontmatterBlock(raw, filePath);
+
   const { data, content } = matter(raw);
 
   // gray-matter parses unquoted YAML dates as Date objects.
@@ -19,7 +42,49 @@ function parseFile<T>(filePath: string): T & { content: string } {
   coerceIsoDate(data, "date");
   coerceIsoDate(data, "updated");
 
+  assertRequiredFields(data, required, filePath);
+  assertIsoDate(data, filePath);
+
   return { ...(data as T), content };
+}
+
+function assertFrontmatterBlock(raw: string, filePath: string): void {
+  // gray-matter silently returns data: {} when there is no --- block.
+  // Catch that as an authoring error instead of letting fields be undefined.
+  if (!raw.startsWith("---")) {
+    throw new Error(
+      `Missing frontmatter block in ${filePath}. ` +
+        `Start the file with --- ... --- before the MDX body.`,
+    );
+  }
+}
+
+function assertRequiredFields(
+  data: Record<string, unknown>,
+  required: readonly string[],
+  filePath: string,
+): void {
+  const missing = required.filter((key) => {
+    const value = data[key];
+    if (value === undefined || value === null) return true;
+    if (typeof value === "string" && value.trim() === "") return true;
+    if (Array.isArray(value) && value.length === 0) return true; // optional: empty tags
+    return false;
+  });
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing required frontmatter (${missing.join(", ")}) in ${filePath}`,
+    );
+  }
+}
+
+function assertIsoDate(data: Record<string, unknown>, filePath: string): void {
+  const date = data.date;
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new Error(
+      `Invalid or missing "date" (expected YYYY-MM-DD) in ${filePath}`,
+    );
+  }
 }
 
 function coerceIsoDate(data: Record<string, unknown>, key: string): void {
@@ -36,8 +101,11 @@ function mdxFiles(dir: string): string[] {
 }
 
 // Frontmatter only — drops the MDX body returned by parseFile.
-function frontmatterOnly<T>(filePath: string): T {
-  const { content, ...frontmatter } = parseFile<T>(filePath);
+function frontmatterOnly<T>(
+  filePath: string,
+  required: readonly string[],
+): T {
+  const { content, ...frontmatter } = parseFile<T>(filePath, required);
   void content;
   return frontmatter as T;
 }
@@ -55,7 +123,9 @@ const WORK_DIR = path.join(CONTENT_DIR, "work");
 // Used by the home page ProjectGrid and the work index page.
 export function getProjects(): Project[] {
   return mdxFiles(WORK_DIR)
-    .map((file) => frontmatterOnly<Project>(path.join(WORK_DIR, file)))
+    .map(
+      (file) => frontmatterOnly<Project>(path.join(WORK_DIR, file), PROJECT_REQUIRED)
+    )
     .filter((p) => !isDraft(p.status))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
@@ -68,7 +138,7 @@ export function getProject(
   const filePath = path.join(WORK_DIR, `${slug}.mdx`);
   if (!fs.existsSync(filePath)) return null;
 
-  const project = parseFile<Project>(filePath);
+  const project = parseFile<Project>(filePath, PROJECT_REQUIRED);
   if (isDraft(project.status)) return null;
 
   const headings = extractMdxHeadings(project.content);
@@ -79,7 +149,9 @@ export function getProject(
 // Published work slugs only — used in generateStaticParams.
 export function getProjectSlugs(): string[] {
   return mdxFiles(WORK_DIR)
-    .filter((file) => !isDraft(frontmatterOnly<Project>(path.join(WORK_DIR, file)).status))
+    .filter((file) => !isDraft(
+      frontmatterOnly<Project>(path.join(WORK_DIR, file), PROJECT_REQUIRED).status
+    ))
     .map((f) => f.replace(".mdx", ""));
 }
 
@@ -89,16 +161,18 @@ const NOTES_DIR = path.join(CONTENT_DIR, "notes");
 
 export function getNotes(): Note[] {
   return mdxFiles(NOTES_DIR)
-    .map((file) => frontmatterOnly<Note>(path.join(NOTES_DIR, file)))
+    .map((file) => frontmatterOnly<Note>(path.join(NOTES_DIR, file), NOTE_REQUIRED))
     .filter((n) => !isDraft(n.status))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export function getNote(slug: string): (Note & { content: string, headings: HeadingData[] }) | null {
+export function getNote(
+  slug: string
+): (Note & { content: string, headings: HeadingData[] }) | null {
   const filePath = path.join(NOTES_DIR, `${slug}.mdx`);
   if (!fs.existsSync(filePath)) return null;
 
-  const note = parseFile<Note>(filePath);
+  const note = parseFile<Note>(filePath, NOTE_REQUIRED);
   if (isDraft(note.status)) return null;
 
   const headings = extractMdxHeadings(note.content);
@@ -109,6 +183,6 @@ export function getNote(slug: string): (Note & { content: string, headings: Head
 // Published note slugs only — used in generateStaticParams.
 export function getNoteSlugs(): string[] {
   return mdxFiles(NOTES_DIR)
-    .filter((file) => !isDraft(frontmatterOnly<Note>(path.join(NOTES_DIR, file)).status))
+    .filter((file) => !isDraft(frontmatterOnly<Note>(path.join(NOTES_DIR, file), NOTE_REQUIRED).status))
     .map((f) => f.replace(".mdx", ""));
 }
