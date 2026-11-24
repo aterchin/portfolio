@@ -16,9 +16,6 @@
   gap: var(--space-2);
   max-width: calc(100% - var(--space-4));
   padding: var(--space-3) var(--space-3) var(--space-2);
-  /* Wash tab: same fill as the aside so long titles melt into the panel
-     instead of floating on the page bg as a separate chip. */
-  background: var(--aside-wash);
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 }
 
@@ -77,47 +74,33 @@
   }
 }
 
-/* Full-bleed into the page gutter so callout text aligns with body copy;
-   drop the left accent bar — the wash alone is enough on a narrow screen. */
-@media (max-width: 768px) {
-  .aside {
-    margin-inline: calc(var(--layout-gutter) * -1);
-    padding-inline: var(--layout-gutter);
-    border-left: none;
-    border-radius: 0;
-  }
-}
-
-/* Variant colors — one wash shared by panel + label tab.
-   color-mix softens mute tokens toward the page bg without changing tags etc. */
 .info {
-  --aside-wash: color-mix(in oklab, var(--color-periwinkle-mute) 80%, var(--color-bg));
   --aside-accent: var(--color-periwinkle);
   --aside-ink: var(--color-periwinkle-text);
-  background: var(--aside-wash);
   border-left-color: var(--aside-accent);
 }
 
 .success {
-  --aside-wash: color-mix(in oklab, var(--color-seafoam-mute) 80%, var(--color-bg));
   --aside-accent: var(--color-seafoam);
   --aside-ink: var(--color-seafoam-text);
-  background: var(--aside-wash);
   border-left-color: var(--aside-accent);
 }
 
 .warning {
-  --aside-wash: color-mix(in oklab, var(--color-yellow-mute) 80%, var(--color-bg));
   --aside-accent: var(--color-yellow);
   --aside-ink: var(--color-yellow-text);
-  background: var(--aside-wash);
   border-left-color: var(--aside-accent);
 }
 
 .error {
-  --aside-wash: color-mix(in oklab, var(--color-accent-mute) 80%, var(--color-bg));
   --aside-accent: var(--color-accent);
   --aside-ink: var(--color-accent-text);
-  background: var(--aside-wash);
+  border-left-color: var(--aside-accent);
+}
+
+/* Muted ink — dry aside, not a semantic alert */
+.snark {
+  --aside-accent: var(--color-ink-3);
+  --aside-ink: var(--color-ink-2);
   border-left-color: var(--aside-accent);
 }

@@ -3,16 +3,17 @@ import {
   CircleCheck,
   Info,
   TriangleAlert,
+  FaceExpressionless,
   type LucideIcon,
 } from "lucide-react";
 import styles from "./Aside.module.css";
 
-// Union type restricts variant to exactly these four strings —
+// Union type restricts variant to exactly these five strings —
 // MDX will typecheck if you pass an invalid value in a .tsx file,
 // but in .mdx files it's just a string at authoring time.
-export type AsideVariant = "info" | "success" | "warning" | "error";
+export type AsideVariant = "info" | "success" | "warning" | "error" | "snark";
 
-interface AsideProps {
+export interface AsideProps {
   variant?: AsideVariant;
   title?: string;
   children: React.ReactNode;
@@ -23,6 +24,7 @@ const variantIcons: Record<AsideVariant, LucideIcon> = {
   success: CircleCheck,
   warning: TriangleAlert,
   error: CircleAlert,
+  snark: FaceExpressionless,
 };
 
 const variantTitles: Record<AsideVariant, string> = {
@@ -30,6 +32,7 @@ const variantTitles: Record<AsideVariant, string> = {
   success: "Success",
   warning: "Warning",
   error: "Error",
+  snark: "Yes No Maybe",
 };
 
 export function Aside({
