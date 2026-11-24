@@ -1,0 +1,59 @@
+---
+title: "Git: Assume Unchanged"
+slug: git-assume-unchanged
+date: 2026-11-18
+tags: [Git]
+summary: Assume unchanged on a directory.  Also comments on an alternatively using skip-worktree.
+---
+
+Git tracks individual files rather than folders, so this recursively marks all files within the target directory.
+
+<Aside variant="snark">
+When you're working with another agency who doesn't know that dynamic files like WordPress uploads should not be included in the repo and you've told them this 100 times For whatever reason you're not allowed to delete, but you don't want to contribute to that mess.
+</Aside>
+
+## Set it
+
+Set it for one or more _files_
+
+```bash
+git update-index --assume-unchanged config.local.php .env.dev
+```
+
+Set `assume-unchanged` on a _directory_
+
+```bash
+git ls-files -z path/to/directory/ \
+  | xargs -0 git update-index --assume-unchanged
+```
+
+## Revert it
+
+Revert `assume-unchanged` on a directory
+
+```bash
+git ls-files -z path/to/directory/ \
+  | xargs -0 git update-index --no-assume-unchanged
+```
+
+## Alternative: `skip-worktree`
+
+<Aside variant="info">
+`--assume-unchanged` is designed as a performance optimization. If you are hiding local environment or config changes, use `--skip-worktree` and `--no-skip-worktree` instead.  
+</Aside>
+
+Key differences:
+
+| Feature | --skip-worktree | --assume-unchanged |
+| :--- | :--- | :--- |
+| Purpose | Preserving local config/environment edits | Perrformance optimization on large, static files |
+| <span className="text-nowrap">`git pull / merge`</span> | Protects local changes; aborts if an upstream update conflicts with the file | Overwrites local changes without warning if upstream modifies the file |
+| <span className="text-nowrap">`git reset --hard`</span> | Preserves the file (unless forced) | Resets and overwrites the file |
+
+
+
+```bash
+# assume-unchanged files have a lowercase tag (typically h)
+
+git ls-files -v | grep '^S'
+```

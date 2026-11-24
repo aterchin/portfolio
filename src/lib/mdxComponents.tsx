@@ -4,6 +4,7 @@ import { Aside } from "@/components/mdx/Aside/Aside";
 import { Figure } from "@/components/mdx/Figure/Figure";
 import { MdxHeading } from "@/components/mdx/MdxHeading/MdxHeading";
 import { MdxLink } from "@/components/mdx/MdxLink/MdxLink";
+import remarkGfm from "remark-gfm";
 import rehypeMdxCodeProps from "rehype-mdx-code-props";
 import type { MDXComponents } from "mdx/types";
 
@@ -21,8 +22,10 @@ type PreOverrideProps = {
 export const mdxRemoteOptions = {
   parseFrontmatter: false,
   mdxOptions: {
+    remarkPlugins: [remarkGfm],
     // rehype (not remark): this package runs after markdown becomes HTML-ish nodes
     rehypePlugins: [rehypeMdxCodeProps],
+
   },
 };
 
