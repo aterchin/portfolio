@@ -328,11 +328,17 @@
     margin: 0;
   }
 
-  /* GFM tables via remark-gfm — plain <table> markup, no custom component */
+  /* GFM tables — MDX wraps <table> in .prose-table-scroll for overflow */
+  .prose-table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: var(--space-6) 0 var(--space-8);
+  }
+
   table {
     width: 100%;
+    min-width: 36rem;
     border-collapse: collapse;
-    margin: var(--space-6) 0 var(--space-8);
     font-size: var(--text-sm);
     line-height: var(--leading-snug);
   }

@@ -49,6 +49,12 @@ export function getMDXComponents(): MDXComponents {
     a: (props) => <MdxLink {...props} />,
     h2: (props) => <MdxHeading as="h2" {...props} />,
     h3: (props) => <MdxHeading as="h3" {...props} />,
+    // Wrap so .prose can overflow-x scroll without display:block on <table>
+    table: (props) => (
+      <div className="prose-table-scroll">
+        <table {...props} />
+      </div>
+    ),
     Aside,
     Figure,
   };
