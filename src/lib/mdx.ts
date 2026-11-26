@@ -27,14 +27,17 @@ const PROJECT_REQUIRED = [
 
 // Read a single MDX file, parse frontmatter, return typed data + raw content string.
 // The content string is the MDX body after the frontmatter block — not yet rendered.
-function parseFile<T>(
-    filePath: string,
-    required: readonly string[],
-  ): T & { content: string } {
+// WIP drafts may have no --- block yet — skip those in listings; validate only when present.
+function hasFrontmatterBlock(filePath: string): boolean {
   const raw = fs.readFileSync(filePath, "utf-8");
+  return raw.startsWith("---");
+}
 
-  assertFrontmatterBlock(raw, filePath);
-
+function parseFile<T>(
+  filePath: string,
+  required: readonly string[],
+): T & { content: string } {
+  const raw = fs.readFileSync(filePath, "utf-8");
   const { data, content } = matter(raw);
 
   // gray-matter parses unquoted YAML dates as Date objects.
@@ -46,17 +49,6 @@ function parseFile<T>(
   assertIsoDate(data, filePath);
 
   return { ...(data as T), content };
-}
-
-function assertFrontmatterBlock(raw: string, filePath: string): void {
-  // gray-matter silently returns data: {} when there is no --- block.
-  // Catch that as an authoring error instead of letting fields be undefined.
-  if (!raw.startsWith("---")) {
-    throw new Error(
-      `Missing frontmatter block in ${filePath}. ` +
-        `Start the file with --- ... --- before the MDX body.`,
-    );
-  }
 }
 
 function assertRequiredFields(
@@ -123,8 +115,9 @@ const WORK_DIR = path.join(CONTENT_DIR, "work");
 // Used by the home page ProjectGrid and the work index page.
 export function getProjects(): Project[] {
   return mdxFiles(WORK_DIR)
-    .map(
-      (file) => frontmatterOnly<Project>(path.join(WORK_DIR, file), PROJECT_REQUIRED)
+    .filter((file) => hasFrontmatterBlock(path.join(WORK_DIR, file)))
+    .map((file) =>
+      frontmatterOnly<Project>(path.join(WORK_DIR, file), PROJECT_REQUIRED),
     )
     .filter((p) => !isDraft(p.status))
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -136,7 +129,7 @@ export function getProject(
   slug: string,
 ): (Project & { content: string; headings: HeadingData[] }) | null {
   const filePath = path.join(WORK_DIR, `${slug}.mdx`);
-  if (!fs.existsSync(filePath)) return null;
+  if (!fs.existsSync(filePath) || !hasFrontmatterBlock(filePath)) return null;
 
   const project = parseFile<Project>(filePath, PROJECT_REQUIRED);
   if (isDraft(project.status)) return null;
@@ -149,9 +142,11 @@ export function getProject(
 // Published work slugs only — used in generateStaticParams.
 export function getProjectSlugs(): string[] {
   return mdxFiles(WORK_DIR)
-    .filter((file) => !isDraft(
-      frontmatterOnly<Project>(path.join(WORK_DIR, file), PROJECT_REQUIRED).status
-    ))
+    .filter((file) => {
+      const filePath = path.join(WORK_DIR, file);
+      if (!hasFrontmatterBlock(filePath)) return false;
+      return !isDraft(frontmatterOnly<Project>(filePath, PROJECT_REQUIRED).status);
+    })
     .map((f) => f.replace(".mdx", ""));
 }
 
@@ -161,28 +156,35 @@ const NOTES_DIR = path.join(CONTENT_DIR, "notes");
 
 export function getNotes(): Note[] {
   return mdxFiles(NOTES_DIR)
-    .map((file) => frontmatterOnly<Note>(path.join(NOTES_DIR, file), NOTE_REQUIRED))
+    .filter((file) => hasFrontmatterBlock(path.join(NOTES_DIR, file)))
+    .map((file) =>
+      frontmatterOnly<Note>(path.join(NOTES_DIR, file), NOTE_REQUIRED),
+    )
     .filter((n) => !isDraft(n.status))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export function getNote(
-  slug: string
-): (Note & { content: string, headings: HeadingData[] }) | null {
+  slug: string,
+): (Note & { content: string; headings: HeadingData[] }) | null {
   const filePath = path.join(NOTES_DIR, `${slug}.mdx`);
-  if (!fs.existsSync(filePath)) return null;
+  if (!fs.existsSync(filePath) || !hasFrontmatterBlock(filePath)) return null;
 
   const note = parseFile<Note>(filePath, NOTE_REQUIRED);
   if (isDraft(note.status)) return null;
 
   const headings = extractMdxHeadings(note.content);
 
-  return {...note, headings};
+  return { ...note, headings };
 }
 
 // Published note slugs only — used in generateStaticParams.
 export function getNoteSlugs(): string[] {
   return mdxFiles(NOTES_DIR)
-    .filter((file) => !isDraft(frontmatterOnly<Note>(path.join(NOTES_DIR, file), NOTE_REQUIRED).status))
+    .filter((file) => {
+      const filePath = path.join(NOTES_DIR, file);
+      if (!hasFrontmatterBlock(filePath)) return false;
+      return !isDraft(frontmatterOnly<Note>(filePath, NOTE_REQUIRED).status);
+    })
     .map((f) => f.replace(".mdx", ""));
 }
