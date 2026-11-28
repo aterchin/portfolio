@@ -56,6 +56,10 @@ body::before {
   background-size: contain;
   pointer-events: none;
   z-index: -1;
+  /* Mask is sized to the viewport (not the 480% box) so the side fade lands on screen */
+  mask-image: linear-gradient(to right, transparent, #000 25%, #000 75%, transparent);
+  mask-size: 100vw 100%;
+  mask-repeat: no-repeat;
 }
 
 a {

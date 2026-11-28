@@ -218,12 +218,12 @@
     var(--color-surface) 100%
   );
 
-  /* Accent ring wash — decorative radial motif */
+  /* Decorative radial motif */
   --gradient-radial-accent: radial-gradient(
-    circle,
-    transparent 81%,
-    color-mix(in srgb, var(--color-accent) 15%, transparent) 81%,
-    var(--color-surface) 100%
+   circle,
+   transparent 80%,
+   color-mix(in srgb, var(--color-ink) 10%, transparent) 80.15%,
+   transparent 80.3%
   );
 
 }

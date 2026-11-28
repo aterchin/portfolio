@@ -20,6 +20,7 @@ hljs.registerLanguage("xml", xml);
 // MDX fence labels that differ from highlight.js language ids.
 const LANG_ALIASES: Record<string, string> = {
   apacheconf: "apache",
+  nginxconf: "nginx",
   sh: "bash",
   shell: "bash",
   js: "javascript",
@@ -34,6 +35,7 @@ const SUPPORTED_LANGS = new Set([
   "php",
   "bash",
   "apache",
+  "nginx",
   "typescript",
   "javascript",
   "css",

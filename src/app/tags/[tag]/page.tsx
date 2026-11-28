@@ -66,6 +66,7 @@ export default async function TagPage({
               subtitle: item.subtitle,
               summary: item.summary,
               tags: [],
+              typeLabel: "Note",
               status: item.status,
             }))}
           />
