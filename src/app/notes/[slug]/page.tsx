@@ -5,6 +5,7 @@ import { Tag } from "@/components/ui/Tag/Tag";
 import { SectionLabel } from "@/components/ui/SectionLabel/SectionLabel";
 import { ToC, hasTocHeadings } from "@/components/ui/ToC/ToC";
 import { ContentDate } from "@/components/ui/ContentDate/ContentDate";
+import { RecordNoteView } from "@/components/notes/RecordNoteView/RecordNoteView";
 import { getNote, getNoteSlugs } from "@/lib/mdx";
 import { getMDXComponents, mdxRemoteOptions } from "@/lib/mdxComponents";
 
@@ -45,6 +46,7 @@ export default async function NoteSlugPage({
 
   return (
     <PageWrapper>
+      <RecordNoteView slug={slug} />
       {/* Label sits above the grid so the ToC can align with the title row */}
       <SectionLabel>Note</SectionLabel>
 
