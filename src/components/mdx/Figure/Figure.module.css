@@ -7,6 +7,7 @@
   width: 100%;
   height: auto;
   border-radius: var(--radius-sm);
+  box-shadow: 0 0 var(--box-shadow-blur) var(--color-pure);
 }
 
 .caption {
