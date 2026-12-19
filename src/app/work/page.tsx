@@ -10,6 +10,12 @@ export const metadata = {
 
 export default function WorkPage() {
   const projects = getProjects();
+  const projects_work = projects.filter((project) => {
+    return project.type === 'case-study';
+  });
+  const projects_show = projects.filter((project) => {
+    return project.type === 'showcase';
+  });
 
   return (
     <PageWrapper>
@@ -20,7 +26,14 @@ export default function WorkPage() {
           Client work with a focus on specific problems.
         </p>
       </div>
-      <ProjectGrid projects={projects} />
+      <ProjectGrid projects={projects_work} />
+      <div className={styles.intro}>
+        <h2 className={styles.heading}>Other Things</h2>
+        <p className={styles.body}>
+          Vibe codes and miscellany
+        </p>
+      </div>
+      <ProjectGrid projects={projects_show} />
     </PageWrapper>
   );
 }
