@@ -12,7 +12,7 @@ Git tracks individual files rather than folders, so this recursively marks all f
 When you're working with another agency who doesn't know that dynamic files like WordPress uploads should not be included in the repo and you've told them this 100 times For whatever reason you're not allowed to delete, but you don't want to contribute to that mess.
 </Aside>
 
-## Set it
+## assume-unchanged
 
 Set it for one or more _files_
 
@@ -27,8 +27,6 @@ git ls-files -z path/to/directory/ \
   | xargs -0 git update-index --assume-unchanged
 ```
 
-## Revert it
-
 Revert `assume-unchanged` on a directory
 
 ```bash
@@ -36,7 +34,7 @@ git ls-files -z path/to/directory/ \
   | xargs -0 git update-index --no-assume-unchanged
 ```
 
-## Alternative: `skip-worktree`
+## skip-worktree
 
 <Aside variant="info">
 `--assume-unchanged` is designed as a performance optimization. If you are hiding local environment or config changes, use `--skip-worktree` and `--no-skip-worktree` instead.  

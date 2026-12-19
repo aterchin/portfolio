@@ -3,52 +3,35 @@ title: WordPress database import and export with WP-CLI
 slug: wordpress-migrate-database
 date: 2026-08-27
 updated: 2026-09-14
-tags: [WordPress, WP-CLI, Bash, Snippets]
+tags: [WordPress, Snippets, Workflow]
 summary: Two WP-CLI wrapper scripts for migrating a WordPress database between environments.
 voice: preserve
 ---
 
-Each script will run automated commands from WP-CLI common to migrating your database from one environment to another. The import and export scripts allow for search and replace, user management, and plugin management. In your WordPress root directory, you will create two files:
+Each script will run automated commands from WP-CLI common to migrating your database from one environment to another. The import and export scripts allow for search and replace, user management, and plugin management.
 
-- `db-export.sh`
-- `db-import.sh`
-
-<Aside variant="info">
-If it's been a while, update your WP-CLI binary with `wp cli update`. See the official [WP-CLI docs](https://make.wordpress.org/cli/handbook/guides/installing/) for first-time installation.
-
-If you get `Error: /usr/local/bin/wp is not writable by current user.`, run it as `sudo`:
+If it's been a while, update your `wp-cli`:
 
 ```bash
+wp cli update
+
+# or run from the binary as 'sudo' if you get a permissions error
 sudo /usr/local/bin/wp cli update
 ```
+
+See the official [WP-CLI docs](https://make.wordpress.org/cli/handbook/guides/installing/) for first-time installation.
+
+<Aside variant="warning" title="Review before use">
+Review and modify the scripts for your use cases, particularly where specific plugins and called out, especially the import script.
 </Aside>
 
-## Usage
-
-1.  Update search variables at the start of the script:
-
-```bash
-SEARCH="https://dev.example.com"
-REPLACE="https://www.example.com"
-```
-
-2. Update the IDs of the users you want to remain in the Administrator role after the migration, separated by spaces (**1 is me, 2 is someone else**):
-
-
-```bash
-ADMIN_IDS=(1 2)
-```
-
-## Export database
-
-`db-export.sh`:
+## db-export.sh
 
 ```bash
 #!/bin/bash
 
 # Usage: bash db-export.sh filename.sql
 
-# CAREFULLY REVIEW AND CHANGE VARS SPECIFIC TO THIS SITE
 WP="php -d display_errors=0 -d max_execution_time=0 /usr/local/bin/wp"
 
 if [[ -z "${1:-}" ]]; then
@@ -61,13 +44,12 @@ echo "exporting db...."
 ${WP} db export "$1" --add-drop-table --single-transaction
 ```
 
-[get script](https://gist.github.com/aterchin/3fc44224be24281801ba5d718fdb763d)
-
-## Import database
+## db-import.sh
 
 `db-import.sh`:
 
 ```bash
+
 #!/bin/bash
 
 # Usage: bash db-import.sh filename.sql
@@ -75,23 +57,42 @@ ${WP} db export "$1" --add-drop-table --single-transaction
 # CAREFULLY REVIEW AND CHANGE VARS SPECIFIC TO THIS SITE
 WP="php -d display_errors=0 -d max_execution_time=0 /usr/local/bin/wp"
 
+
+
+# --- START CHANGE ME
 # dev to prod
 SEARCH="https://dev.example.com"
 REPLACE="https://www.example.com"
 
-# separate users with spaces (1: me, 2: another user)
-ADMIN_IDS=(1 2)
+# CHANGE USER IDs TO ADMINS ALLOWED ACCESS TO PROD ENVIRONMENT
+# Find admin users.  Run:
+# wp list users
+# Example: 1: me@example.com, 2: admin2@example.com, 3: admin3@example.co
+# ADMIN_IDS=(1 2 3) # separate users with spaces
 
+ADMIN_IDS=( )
+# --- END CHANGE ME
+
+
+
+# --- START SANITY CHECK
 # Check if any variable is empty
 if [[ -z "$SEARCH" || -z "$REPLACE" || ${#ADMIN_IDS[@]} -eq 0 ]]; then
     echo "Error: SEARCH, REPLACE, and/or ADMIN_IDS variables are not set."
     exit 1
 fi
 
+# Check for the argument and if target file exists
 if [[ -z "${1:-}" || ! -f "$1" ]]; then
     echo "Must specify an existing dump file. Usage: bash $0 filename.sql"
     exit 1
 fi
+
+# --- END SANITY CHECK
+
+
+
+# Update commands as needed as they apply to your sites
 
 echo "importing db...."
 
@@ -106,6 +107,7 @@ echo "flushing rewrite rules and cache..."
 ${WP} rewrite flush
 ${WP} cache flush
 
+# assumes Password Protected plugin is installed, remove if not applicable
 echo "disabling dev plugins..."
 
 ${WP} plugin deactivate password-protected
@@ -114,15 +116,55 @@ echo "set to allow indexing..."
 
 ${WP} option update blog_public 1
 
+# assumes Yoast plugin is installed, remove if not applicable
+echo "reindex canonincal URLs in Yoast..."
+
+${WP} yoast index --reindex --skip-confirmation
+
 echo "demoting everyone..."
+
 ${WP} user list --field=ID | grep -E '^[0-9]+$' | xargs -n1 -I{} ${WP} user set-role {} ''
 
 echo "promoting admins..."
+
 for admin_id in "${ADMIN_IDS[@]}"; do
     ${WP} user set-role "$admin_id" administrator
 done
+
 ```
 [get script](https://gist.github.com/aterchin/dd17d833d335d3178fba18484221e8db)
+
+## Run from inside WordPress
+
+Whether it's a standard WordPress install or a Composer-based install, put it in a folder in the root of the repo on production:
+
+```text
+db-migration
+|-- .htaccess
+|-- db-export.sh
+|-- db-import.sh 
+```
+
+Keep prying eyes out with an `.htaccess` file on Apache:
+
+```apacheconf
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+
+<IfModule !mod_authz_core.c>
+    Order Deny,Allow
+    Deny from all
+</IfModule>
+```
+
+For `nginx` systems, add a subdirectory location in the main configuration file:
+
+```nginxconf
+location /db-migration/ {
+    deny all;
+}
+```
 
 ## Run from outside WordPress
 
@@ -151,3 +193,9 @@ To exclude certain plugin tables like *All-In-One WP Security*, *Action Schedule
 ```bash wide
 --exclude_tables="$(${WP} db tables 'wp_aiowps_*' 'wp_actionscheduler_*' --all-tables --format=csv)"
 ```
+
+## Troubleshooting
+
+Most of the errors you will get with running `wp-cli` will come from minor `mysql` or `mariadb` tweaks on the server.
+
+See this note which addresses some of them: [Troubleshooting WP-CLI db fails](/notes/troubleshooting-wp-cli-db-fails)

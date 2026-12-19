@@ -1,0 +1,166 @@
+---
+title: Zip changed files from Git commits
+slug: git-zip-changes
+date: 2026-08-04
+updated: 2026-11-27
+tags: [Git, Workflow]
+status: published
+summary: A git subcommand that zips only file updates from a merge or PR across one or more commits.
+---
+
+I needed to send a co-worker a zip of a specific commit while I was on PTO. The goal was a package they could unzip at the project root and get only the changed files in the correct directory structure — not a full `git archive`, just the diff as files.
+
+Unzipping at the project root gives you only what changed, with paths intact:
+
+```text
+docroot/
+└── web/
+    └── app/
+        └── themes/
+            └── mytheme/
+                ├── functions.php
+                ├── inc/
+                │   ├── acf.php
+                │   └── cors.php
+                ├── index.php
+                └── style.css
+```
+
+The useful version of this is a general Git command: pass one or more commits (or a range), collect every path that was added, modified, or renamed, and archive those paths from the newest commit in the set. Deleted files are excluded — you'll have to do that on the other machine.
+
+## Install as a git subcommand
+
+I decided to use `~/.local/bin/` as my local directory for convention simplicity, no `sudo`, and just to keep it away from existing homebrews and whatnot.
+
+Save the script below as `~/.local/bin/git-zip-changes` (create that directory if needed). Naming it `git-*` means Git will find it on your PATH, so you can run either `git zip-changes` or `git-zip-changes`.
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -lt 1 ]; then
+  echo "Usage: git zip-changes <commit> [commit...]"
+  echo "   or: git zip-changes <older>..<newer>"
+  exit 1
+fi
+
+# Support either: sha1 sha2 sha3  OR  older..newer
+if [ "$#" -eq 1 ] && [[ "$1" == *..* ]]; then
+  RANGE="$1"
+  # Files touched anywhere in the range (A..B means after A, up through B)
+  # --diff-filter=d excludes deletes; keeps adds, mods, renames, copies
+  FILES=$(git diff --name-only --diff-filter=d "$RANGE" | sort -u)
+  TREEISH="${RANGE##*..}"
+else
+  # -m on diff-tree includes merge commits (diff against each parent)
+  FILES=$(
+    for sha in "$@"; do
+      git diff-tree -r --no-commit-id --name-only --diff-filter=d -m "$sha"
+    done | sort -u
+  )
+  # Newest among the given SHAs (by committer date) so the zip has final file contents
+  TREEISH=$(git rev-list --no-walk --date-order "$@" | head -n1)
+fi
+
+if [ -z "$FILES" ]; then
+  echo "Error: no added/modified/renamed files found."
+  echo "This prevents zipping the entire repository by mistake."
+  exit 1
+fi
+
+OUT="patch-$(date +%Y%m%d-%H%M)-$(git rev-parse --short "$TREEISH").zip"
+
+# Intentionally unquoted $FILES so the path list expands into separate args
+# (paths with spaces will break; fine for typical project trees)
+git archive -o "$OUT" "$TREEISH" -- $FILES
+
+echo "Created $OUT from $TREEISH"
+echo "$FILES"
+```
+
+Make it executable and ensure `~/.local/bin` is on your PATH:
+
+```bash
+chmod +x ~/.local/bin/git-zip-changes
+```
+
+If needed, add this to `~/.zshrc` (then open a new terminal or `source ~/.zshrc`):
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Prefer `~/.local/bin` over `/usr/local/bin` so you do not need `sudo`.
+
+## How to use it
+
+Always run from the repository root:
+
+```bash
+# For example, show the last 5 commits, filenames, and status
+git log -5 --oneline --name-status
+
+# Grab one commit, the most recent
+git zip-changes abc1234
+```
+
+The zip outputs in the repo root timestamped like `patch-20261127-0953-abc1234.zip`. 
+
+Test by unzipping that patch to overwrite all files...
+
+```bash
+unzip patch-20261127-0953-abc1234.zip
+```
+
+...and you shouldn't see any modifications to those files when you run `git status`.
+
+Unzip it at the project root on the other machine to overlay only what changed.
+
+Other commands:
+
+```bash
+# Several specific commits
+git zip-changes abc1234 def5678 9abcdef
+
+# Inclusive range: everything after older, through newer
+git zip-changes older..newer
+
+# Last 3 commits on the current branch
+git zip-changes HEAD~3..HEAD
+```
+
+`git archive` always needs one tree. If commit A changes `foo.php` and later commit B changes it again, the zip uses **B’s** version — that is why the script archives from the newest commit in the set (or the right side of `older..newer`).
+
+## Optional: SourceTree custom action
+
+Multi-commit selection in SourceTree does not work as expected, so make a Custom Action for the one-click single-commit case. Point it at the **absolute** path to the same script — GUI apps on macOS often do not load your shell `PATH` from `~/.zshrc`.
+
+1. Open **SourceTree → Preferences** (Mac) or **Tools → Options** (Windows).
+2. Go to the **Custom Actions** tab and click **Add**.
+3. Set:
+   - **Menu Caption:** Zip Commit for Deployment
+   - **Script to Run:** `/Users/you/.local/bin/git-zip-changes`
+   - **Parameters:** `$SHA`
+4. Click **OK**.
+
+Right-click a commit in the history graph, hover **Custom Actions**, and choose **Zip Commit for Deployment**.
+
+<Figure
+  src="/images/sourcetree-commit.webp"
+  alt="SourceTree commit history with a commit selected and the context menu open"
+  caption="Right-click any commit in the log."
+/>
+
+<Figure
+  src="/images/sourcetree-context-menu.webp"
+  alt="SourceTree Custom Actions submenu with Zip Commit for Deployment highlighted"
+  caption="Your custom action appears in the submenu."
+/>
+
+For several SHAs or a range, use the terminal instead.
+
+## Caveats
+
+- **Deleted files** are omitted on purpose (`--diff-filter=d`). The zip is an overlay, not a patch that removes paths.
+- **Renames and copies** are included; that is why the filter excludes deletes rather than limiting to added/modified only.
+- **Merge commits** need `-m` on `diff-tree` so parent diffs are considered (already in the script).

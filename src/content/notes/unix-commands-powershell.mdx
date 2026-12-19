@@ -1,0 +1,88 @@
+---
+title: Add Unix commands for PowerShell
+slug: unix-commands-powershell
+date: 2026-09-29
+tags: [Linux, Windows]
+status: published
+summary: Add Unix commands for working on Windows machines
+---
+
+Find your profile for PowerShell:
+
+```bash
+$PROFILE
+```
+
+Open it in VS Code
+
+```bash
+code $PROFILE
+```
+
+Add these to your profile:
+
+``` bash
+# Set Emacs/Bash key bindings for muscle memory
+Set-PSReadLineOption -EditMode Emacs
+
+# Enable interactive tab completion menu (similar to Zsh)
+#Set-PSReadLineOption -PredictionSource History
+#Set-PSReadLineOption -TabCompleteMenu
+
+
+# Mimic 'ls -al' using a short, clean 'll' command
+function ll { Get-ChildItem -Force | Format-Table Mode, LastWriteTime, Length, Name -AutoSize }
+
+# Support 'rm -rf' or 'rm -f'
+function rm {
+    param([Parameter(ValueFromRemainingArguments=$true)]$ArgsList)
+    $cleanArgs = $ArgsList | Where-Object { $_ -notmatch '^-(rf|r|f|rf|fr)$' }
+    $recurse = $ArgsList -match 'r'
+    $force = $ArgsList -match 'f'
+    
+    Remove-Item -Path $cleanArgs -Recurse:$recurse -Force:$force
+}
+
+# Support 'mkdir -p'
+function mkdir {
+    param([Parameter(ValueFromRemainingArguments=$true)]$ArgsList)
+    $cleanArgs = $ArgsList | Where-Object { $_ -ne '-p' }
+    New-Item -Path $cleanArgs -ItemType Directory -Force | Out-Null
+}
+
+# Touch command
+function touch ($file) {
+    New-Item -Path $file -ItemType File -Force | Out-Null
+}
+
+# Clear screen wrapper for 'clear' or 'cls'
+function clear { Clear-Host }
+
+# Standard 'grep' functionality (passes pipeline or string input)
+function grep {
+    param([string]$Pattern)
+    $Input | Select-String -Pattern $Pattern
+}
+
+# Head command for checking the top of files
+function head {
+    param([int]$Lines = 10)
+    $Input | Select-Object -First $Lines
+}
+
+# Tail command for logs
+function tail {
+    param([int]$Lines = 10, [switch]$f)
+    if ($f) {
+        Get-Content $Input -Tail $Lines -Wait
+    } else {
+        Get-Content $Input -Tail $Lines
+    }
+}
+```
+
+Save profile:
+
+```bash
+. $PROFILE
+```

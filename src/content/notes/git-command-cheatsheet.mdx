@@ -1,0 +1,60 @@
+---
+title: "Git: command cheatsheet"
+slug: git-command-cheatsheet
+date: 2026-12-11
+tags: [Git]
+status: published
+summary: Common Git commands I use
+---
+
+The command list I find myself using most often when not using clients like SourceTree and GitHub Desktop.
+
+## git status
+
+Show the working tree status (add `-s` for short-format)
+
+```bash
+git status
+```
+
+## git log
+
+Use `git log` with a `name-status` listing, limited to the last 5 commits, `--oneline` shortens the commit hash:
+
+```bash
+git log -5 --oneline --name-status
+```
+
+`--stat` is useful if you also want a rough line-count summary:
+
+```bash
+git log -5 --stat
+```
+
+View git tags, branches and merge graph in commit history:
+
+```bash
+git log --all --graph
+```
+
+`--decorate` is enabled by default
+
+<Figure
+  src="https://placehold.co/600x400"
+  alt="Placeholder image"
+/>
+
+## git tag
+
+Create lightweight tag (or add metadata with `-m "Release version 1.0.0"`) and push tag to origin
+
+```bash
+git tag -a v1.0.0
+git push origin v1.0.0
+
+# all local tags
+git push origin --tags
+
+# verify they are on the remote
+git ls-remote --tags origin
+```

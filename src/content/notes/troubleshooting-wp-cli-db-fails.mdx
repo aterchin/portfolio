@@ -1,0 +1,101 @@
+---
+title: Troubleshooting WP-CLI db fails
+slug: troubleshooting-wp-cli-db-fails
+date: 2026-12-19
+tags: [WordPress, Workflow]
+summary: Troubleshooting WP-CLI errors when running database commands. 
+---
+
+Troubleshooting errors when running database commands with the WordPress Command Line Interface (WP-CLI). 
+
+See the official [WP-CLI docs](https://make.wordpress.org/cli/handbook/guides/installing/) for first-time installation.
+
+## The issue
+
+When running a command like this:
+
+```bash
+wp db export db-prod.sql --add-drop-table --single-transaction
+```
+
+...you may see any number of errors.  I've run into them on Mac OS, Ubuntu, and Red Hat Enterprise Linux systems so I've listed out some fixes which have worked for me.
+
+## Update WP-CLI
+
+If it's been a while, update your `wp-cli`:
+
+```bash
+wp cli update
+
+# or run from the binary as 'sudo' if you get a permissions error
+sudo /usr/local/bin/wp cli update
+```
+
+## Error at line 1
+
+Most likely your database dump was exported from a newer version of MariaDB, but you are trying to import it into an older version of MariaDB or MySQL.
+
+```text
+ERROR at line 1 in file: 'filename.sql': Unknown command '\-'.
+
+# Remove the first line in your .sql file which looks like:
+/*M!999999\- enable the sandbox mode */
+```
+
+## Failed to get current SQL modes
+
+You may see one of these:
+
+```text wide
+Reason: /usr/bin/env: ‘mysql’: No such file or directory
+Reason: /usr/bin/env: ‘mariadb’: No such file or directory
+Reason: /usr/bin/env: ‘mariadb-dump’: No such file or directory
+# or
+```
+
+If you haven't installed MySQL or MariaDB locally, the command will fail.
+
+I've found `mariadb` is preferred lately.
+
+```bash
+# Mac OS (Homebrew)
+brew install mysql-client
+brew install mariadb-client
+
+# Ubuntu/Debian (mariadb preferred)
+sudo apt install mariadb-client -y
+
+# RHEL
+sudo dnf install mariadb -y
+```
+
+If your updated WP-CLI (v2.12+) insists on using `mariadb` but your server is running `mysql` the quickest fix is to tell your OS it should use mysqldump or mysql:
+
+```bash
+sudo ln -s $(which mysqldump) /usr/bin/mariadb-dump
+
+# or
+sudo ln -s $(which mysql) /usr/bin/mariadb
+```
+
+## Composer-related errors
+
+For example, when running WordPress on a Roots/Bedrock installation where `wp-cli` might have been installed with it, the commands might fail because it's installed an old version.  Install or upgrade the one on the server:
+
+```bash
+wp --version
+
+wp cli update
+
+# or if owned by root:
+sudo wp cli update
+
+# if it says 'sudo: wp: command not found' run it from the binary path:
+sudo /usr/local/bin/wp cli update
+```
+
+Or just add an alias to your `~/.bashrc` or `~/.zshrc` file. Run `source ~/.zshrc` afterwards.
+
+```bash
+alias wp='php -d display_errors=0 -d max_execution_time=0 /usr/local/bin/wp'
+```
